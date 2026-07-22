@@ -3,15 +3,15 @@ const path = require("path");
 
 function createWindow() {
     const win = new BrowserWindow({
-        width: 1000,
-        height: 700,
+        width: 1200,
+        height:1200,
         webPreferences: {
             nodeIntegration: true,
             contextIsolation: false,
         },
     });
 
-    win.loadFile(path.join(__dirname, "renderer", "index.html"));
+    win.loadFile(path.join(__dirname, "renderer", "game.html"));
 }
 
 app.whenReady().then(() => {
