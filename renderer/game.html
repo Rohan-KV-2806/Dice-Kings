@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dice & Kings</title>
+<style>
+:root {
+  --bg-dark: #0a0a14;
+  --tile-gold: #d4af37;
+  --tile-cream: #f0e6d2;
+  --text: #e0e0e0;
+  --queen-c: #c77dff;
+  --rook-c: #74c0fc;
+  --bishop-c: #51cf66;
+  --knight-c: #ffb627;
+  --pawn-c: #ffffff;
+  --none-c: #6c757d;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: radial-gradient(circle at center, #1a1a2e 0%, #050510 100%);
+  color: var(--text);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* Floating Background */
+.float-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; overflow: hidden; }
+.float-piece {
+  position: absolute; font-size: 4rem; opacity: 0.1;
+  animation: float 20s linear infinite;
+  text-shadow: 0 0 15px var(--tile-gold);
+}
+@keyframes float {
+  0% { transform: translateY(110vh) rotate(0deg); }
+  100% { transform: translateY(-20vh) rotate(360deg); }
+}
+
+/* Menu */
+.menu-container {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100vh; text-align: center;
+}
+.title {
+  font-size: 5rem; font-weight: bold; margin-bottom: 1rem;
+  background: linear-gradient(45deg, var(--tile-gold), var(--queen-c), var(--tile-gold));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 30px rgba(212, 175, 55, 0.5);
+  letter-spacing: 0.1em;
+}
+.subtitle { font-size: 1.2rem; margin-bottom: 3rem; color: #aaa; letter-spacing: 0.2em; }
+.menu-btn {
+  display: block; width: 300px; margin: 1rem; padding: 1rem 2rem;
+  font-size: 1.5rem; font-weight: bold; color: var(--tile-gold);
+  background: rgba(10, 10, 20, 0.8); border: 2px solid var(--tile-gold);
+  cursor: pointer; transition: all 0.3s; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.menu-btn:hover {
+  background: var(--tile-gold); color: #050510;
+  box-shadow: 0 0 20px var(--tile-gold); transform: translateY(-2px);
+}
+.menu-btn.secondary {
+  width: 200px; font-size: 1.2rem; background: transparent; border: 1px solid #555; color: #aaa;
+}
+.menu-btn.secondary:hover {
+  background: #333; color: #fff; box-shadow: none; border-color: #fff;
+}
+
+/* Modals */
+.modal-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center;
+  z-index: 100; backdrop-filter: blur(8px);
+}
+.modal {
+  background: #141425; border: 2px solid var(--tile-gold);
+  padding: 2rem; max-width: 500px; width: 90%; text-align: center; border-radius: 4px;
+  box-shadow: 0 0 40px rgba(212, 175, 55, 0.3);
+}
+.modal h2 { color: var(--tile-gold); margin-bottom: 1.5rem; font-size: 1.8rem; }
+.modal label { display: block; margin: 1rem 0 0.5rem; color: #ccc; }
+.modal select, .modal button, .modal input {
+  width: 100%; padding: 0.75rem; margin: 0.5rem 0; background: #0a0a14;
+  color: var(--text); border: 1px solid #444; font-size: 1rem; border-radius: 2px;
+}
+.modal button { cursor: pointer; }
+.modal .start-btn { background: var(--tile-gold); color: #050510; font-weight: bold; border: none; font-size: 1.1rem; }
+.diff-group { display: flex; justify-content: space-between; gap: 0.5rem; }
+.diff-btn { flex: 1; padding: 0.5rem; cursor: pointer; background: #0a0a14; border: 1px solid #444; color: var(--text); transition: 0.2s; }
+.diff-btn.active { border-color: var(--tile-gold); color: var(--tile-gold); background: rgba(212, 175, 55, 0.1); }
+
+/* Game Layout */
+.game-container { display: flex; justify-content: center; align-items: flex-start; padding: 1rem; min-height: 100vh; gap: 1rem; }
+.game-main { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 640px; max-width: 90vw; }
+.board {
+  display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+  width: 100%; aspect-ratio: 1; max-width: 640px; max-height: 90vw;
+  border: 4px solid var(--tile-gold); box-shadow: 0 0 40px rgba(212, 175, 55, 0.2);
+}
+.tile {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 3rem; user-select: none;
+}
+.tile.white { background: var(--tile-cream); }
+.tile.black { background: var(--tile-gold); }
+.tile:hover { filter: brightness(1.1); }
+.tile.valid-move::after {
+  content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%;
+  background: rgba(0, 255, 100, 0.5); box-shadow: 0 0 15px rgba(0, 255, 100, 0.8);
+}
+.tile.valid-capture::after {
+  content: ''; position: absolute; width: 80%; height: 80%; border-radius: 50%;
+  border: 4px solid rgba(255, 50, 50, 0.7); box-shadow: 0 0 15px rgba(255, 50, 50, 0.9);
+}
+.piece {
+  z-index: 2; transition: transform 0.3s; pointer-events: none; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  width: 80%; height: 80%; border-radius: 50%;
+}
+.piece.white { color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 8px rgba(255,255,255,0.3); }
+.piece.black { color: #000; text-shadow: 0 2px 4px rgba(255,255,255,0.3); }
+.piece.aura {
+  animation: pulse 1s infinite alternate;
+}
+@keyframes pulse {
+  from { box-shadow: 0 0 10px var(--aura-color), 0 0 20px var(--aura-color); }
+  to { box-shadow: 0 0 20px var(--aura-color), 0 0 40px var(--aura-color); }
+}
+
+/* Tooltip */
+.tooltip {
+  position: absolute; bottom: -35px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.9); color: #fff; padding: 5px 10px; border-radius: 4px;
+  font-size: 0.8rem; white-space: nowrap; pointer-events: none; z-index: 10; border: 1px solid var(--aura-color);
+  opacity: 0; transition: opacity 0.2s;
+}
+.tile:hover .tooltip { opacity: 1; }
+
+/* Minimal Controls */
+.minimal-controls {
+  width: 100%; text-align: center;
+  display: flex; flex-direction: column; gap: 0.5rem; align-items: center;
+}
+.turn-text { font-size: 1.5rem; font-weight: bold; color: var(--tile-gold); text-transform: uppercase; letter-spacing: 0.1em; }
+.roll-banner {
+  min-height: 30px; font-size: 1.1rem; color: var(--aura-color, #ccc); text-align: center;
+  font-weight: bold; text-shadow: 0 0 10px var(--aura-color, transparent);
+  transition: color 0.3s;
+}
+.cancel-btn {
+  padding: 0.5rem 1.5rem; background: #ff4d4d; color: white; border: none; border-radius: 4px;
+  font-weight: bold; cursor: pointer; display: none; font-size: 1rem; margin-top: 0.5rem;
+}
+.cancel-btn:hover { background: #cc0000; }
+.menu-link { 
+  margin-top: 0.5rem; font-size: 0.9rem; color: #666; cursor: pointer; text-decoration: underline;
+}
+.menu-link:hover { color: #aaa; }
+
+/* Left Panel (Log) */
+.left-panel {
+  width: 250px; display: flex; flex-direction: column; gap: 1rem; 
+  transition: width 0.3s ease; flex-shrink: 0;
+}
+.left-panel.hidden { width: 120px; }
+.panel-box {
+  background: rgba(20, 20, 40, 0.6); border: 1px solid #333; padding: 1rem; border-radius: 4px;
+  backdrop-filter: blur(5px);
+}
+.panel-box h3 { color: var(--tile-gold); margin-bottom: 0.75rem; border-bottom: 1px solid #444; padding-bottom: 0.5rem; }
+.log-entry { font-size: 0.9rem; margin-bottom: 0.4rem; color: #bbb; line-height: 1.4; font-family: monospace; }
+
+.toggle-btn {
+  padding: 0.75rem; background: #141425; border: 1px solid var(--tile-gold); 
+  color: var(--tile-gold); cursor: pointer; border-radius: 4px; font-weight: bold;
+  text-transform: uppercase; letter-spacing: 0.1em; transition: 0.2s;
+}
+.toggle-btn:hover { background: rgba(212, 175, 55, 0.1); }
+
+/* Opponent Roll Popup */
+.roll-popup {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
+  background: rgba(10, 10, 20, 0.95); border: 2px solid var(--popup-color, var(--tile-gold));
+  padding: 2rem 4rem; z-index: 150; text-align: center; border-radius: 8px;
+  box-shadow: 0 0 50px var(--popup-color, var(--tile-gold));
+  opacity: 0; transition: all 0.3s ease-out; pointer-events: none;
+}
+.roll-popup.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+.roll-popup .popup-player { font-size: 1.5rem; color: #ccc; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.1em; }
+.roll-popup .popup-text { font-size: 1.2rem; color: #aaa; margin-bottom: 0.5rem; }
+.roll-popup .popup-ability { font-size: 2.5rem; font-weight: bold; color: var(--popup-color, var(--tile-gold)); text-transform: uppercase; text-shadow: 0 0 15px var(--popup-color, var(--tile-gold)); }
+
+/* Game Over */
+.gameover-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.95); display: none; flex-direction: column;
+  align-items: center; justify-content: center; z-index: 200; backdrop-filter: blur(10px);
+}
+.gameover-text {
+  font-size: 5rem; font-weight: bold; text-align: center; margin-bottom: 2rem;
+  background: linear-gradient(45deg, var(--tile-gold), var(--queen-c), var(--tile-gold));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  animation: shimmer 2s infinite alternate;
+}
+@keyframes shimmer { from { filter: brightness(1); } to { filter: brightness(1.5); } }
+.gameover-winner { font-size: 2rem; margin-bottom: 2rem; }
+
+/* Capture Animation */
+@keyframes shatter {
+  0% { transform: scale(1); opacity: 1; filter: blur(0); }
+  100% { transform: scale(1.5); opacity: 0; filter: blur(10px); }
+}
+.shattering { animation: shatter 0.4s forwards; }
+
+/* Mobile */
+@media (max-width: 900px) {
+  .game-container { flex-direction: column; align-items: center; }
+  .left-panel { width: 90vw; max-width: 640px; }
+  .left-panel.hidden { width: 90vw; max-width: 640px; }
+  .title { font-size: 3rem; }
+  .tile { font-size: 8vw; }
+}
+</style>
+</head>
+<body>
+
+<div class="float-bg" id="floatBg"></div>
+
+<!-- Main Menu -->
+<div class="menu-container" id="mainMenu">
+  <h1 class="title">Dice & Kings</h1>
+  <p class="subtitle">Every move is a gamble</p>
+  <button class="menu-btn" onclick="openSetup('computer')">VS Computer</button>
+  <button class="menu-btn" onclick="openSetup('player')">VS Player</button>
+  <button class="menu-btn secondary" onclick="openRules()">How to Play</button>
+</div>
+
+<!-- Rules Modal -->
+<div class="modal-overlay" id="rulesModal">
+  <div class="modal">
+    <h2>How to Play</h2>
+    <div style="text-align: left; color: #ccc; font-size: 0.9rem; line-height: 1.6; margin-bottom: 1rem;">
+      <p style="margin-bottom: 0.5rem;"><b style="color: var(--tile-gold);">Core Mechanic:</b> When you select a piece, it is assigned a random borrowed ability (Queen, Rook, Bishop, Knight, Pawn, or None).</p>
+      <p style="margin-bottom: 0.5rem;"><b style="color: var(--tile-gold);">Single tap:</b> Preview the rolled ability.</p>
+      <p style="margin-bottom: 0.5rem;"><b style="color: var(--tile-gold);">Double tap:</b> Lock the piece and reveal valid moves based on the rolled ability.</p>
+      <p style="margin-bottom: 0.5rem;"><b style="color: var(--tile-gold);">Cancel:</b> If you lock a piece but hate the roll, you can cancel, but it costs you your turn!</p>
+      <p style="margin-bottom: 0.5rem;"><b style="color: var(--tile-gold);">King Exemption:</b> Kings never gain or lose abilities.</p>
+      <p style="margin-bottom: 0.5rem;"><b style="color: var(--tile-gold);">Winning:</b> There is no check or checkmate. The game ends when a King is captured. A King in danger is not announced.</p>
+      <p style="margin-bottom: 0.5rem;"><b style="color: var(--tile-gold);">Stalemate:</b> If a player has no legal base moves, the game is a draw.</p>
+    </div>
+    <button onclick="closeModal('rulesModal')" style="background: var(--tile-gold); color: #050510; font-weight: bold;">Got it</button>
+  </div>
+</div>
+
+<!-- Setup Modal -->
+<div class="modal-overlay" id="setupModal">
+  <div class="modal">
+    <h2>Game Setup</h2>
+    <div id="computerSetup" style="display:none;">
+      <label>Play as:</label>
+      <select id="humanColor">
+        <option value="white">White</option>
+        <option value="black">Black</option>
+      </select>
+      <label>Difficulty:</label>
+      <div class="diff-group">
+        <button class="diff-btn active" data-diff="easy" onclick="setDifficulty('easy')">Easy</button>
+        <button class="diff-btn" data-diff="medium" onclick="setDifficulty('medium')">Medium</button>
+        <button class="diff-btn" data-diff="hard" onclick="setDifficulty('hard')">Hard</button>
+      </div>
+    </div>
+    <div id="playerSetup" style="display:none;">
+      <label>Player 1 (White) Name:</label>
+      <input type="text" id="p1Name" value="Player 1">
+      <label>Player 2 (Black) Name:</label>
+      <input type="text" id="p2Name" value="Player 2">
+      <button onclick="swapPlayers()" style="margin: 0.5rem 0; padding: 0.5rem; background: #333; border: 1px solid #555; color: var(--text); cursor: pointer;">Swap Colors</button>
+    </div>
+    <button class="start-btn" onclick="startGame()">Start Game</button>
+    <button onclick="closeModal('setupModal')" style="background:transparent; border:1px solid #444; color:#aaa;">Cancel</button>
+  </div>
+</div>
+
+<!-- Game UI -->
+<div class="game-container" id="gameContainer" style="display:none;">
+  <div class="left-panel" id="leftPanel">
+    <button class="toggle-btn" id="logToggleBtn" onclick="toggleLog()">Hide Log</button>
+    <div class="panel-box" id="logBox">
+      <h3>Chaos Log</h3>
+      <div id="chaosLog"></div>
+    </div>
+  </div>
+  <div class="game-main">
+    <div class="minimal-controls">
+      <div class="turn-text" id="turnText">White's Turn</div>
+      <div class="roll-banner" id="rollBanner"></div>
+      <button class="cancel-btn" id="cancelBtn" onclick="cancelMove()">Cancel (Forfeit Turn)</button>
+      <div class="menu-link" onclick="returnToMenu()">Return to Menu</div>
+    </div>
+    <div class="board" id="board"></div>
+  </div>
+</div>
+
+<!-- Opponent Roll Popup -->
+<div class="roll-popup" id="rollPopup">
+  <div class="popup-player" id="popupPlayer">Player</div>
+  <div class="popup-text">rolled</div>
+  <div class="popup-ability" id="popupAbility">Ability</div>
+</div>
+
+<!-- Game Over -->
+<div class="gameover-overlay" id="gameOver">
+  <h1 class="gameover-text">CHAOS REIGNS</h1>
+  <p class="gameover-winner" id="winnerText"></p>
+  <div>
+    <button class="menu-btn" style="display:inline-block; width:auto;" onclick="playAgain()">Play Again</button>
+    <button class="menu-btn" style="display:inline-block; width:auto;" onclick="returnToMenu()">Main Menu</button>
+  </div>
+</div>
+
+<script>
+// --- Game State ---
+let board = [];
+let currentPlayer = 'white';
+let selectedPiece = null;
+let validMoves = [];
+let gameMode = 'computer';
+let humanColor = 'white';
+let aiDifficulty = 'easy';
+let player1Name = 'Player 1';
+let player2Name = 'Player 2';
+let clickTimeout = null;
+let isLocked = false;
+let currentRoll = null;
+let gameOver = false;
+let chaosLog = [];
+let isInterrupted = false; // Prevents actions during the 2s popup delay
+
+const pieces = {
+  king: { white: '♔', black: '♚', value: 1000 },
+  queen: { white: '♕', black: '♛', value: 9 },
+  rook: { white: '♖', black: '♜', value: 5 },
+  bishop: { white: '♗', black: '♝', value: 3 },
+  knight: { white: '♘', black: '♞', value: 3 },
+  pawn: { white: '♙', black: '♟', value: 1 }
+};
+
+const abilities = [
+  { name: 'Queen', color: '#c77dff', chance: 0.01 },
+  { name: 'Rook', color: '#74c0fc', chance: 0.04 },
+  { name: 'Bishop', color: '#51cf66', chance: 0.05 },
+  { name: 'Knight', color: '#ffb627', chance: 0.10 },
+  { name: 'Pawn', color: '#ffffff', chance: 0.50 },
+  { name: 'None', color: '#6c757d', chance: 0.30 }
+];
+
+// --- Initialization ---
+function init() {
+  createFloatingPieces();
+}
+
+function createFloatingPieces() {
+  const bg = document.getElementById('floatBg');
+  const symbols = ['♔','♕','♖','♗','♘','♙','♚','♛','♜','♝','♞','♟'];
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('div');
+    p.className = 'float-piece';
+    p.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.animationDuration = (15 + Math.random() * 15) + 's';
+    p.style.animationDelay = -Math.random() * 20 + 's';
+    p.style.fontSize = (2 + Math.random() * 3) + 'rem';
+    bg.appendChild(p);
+  }
+}
+
+function openSetup(mode) {
+  gameMode = mode;
+  document.getElementById('computerSetup').style.display = mode === 'computer' ? 'block' : 'none';
+  document.getElementById('playerSetup').style.display = mode === 'player' ? 'block' : 'none';
+  document.getElementById('setupModal').style.display = 'flex';
+}
+
+function openRules() {
+  document.getElementById('rulesModal').style.display = 'flex';
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+function setDifficulty(diff) {
+  aiDifficulty = diff;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.diff-btn[data-diff="${diff}"]`).classList.add('active');
+}
+
+function swapPlayers() {
+  const p1 = document.getElementById('p1Name').value;
+  document.getElementById('p1Name').value = document.getElementById('p2Name').value;
+  document.getElementById('p2Name').value = p1;
+}
+
+function startGame() {
+  humanColor = document.getElementById('humanColor').value;
+  player1Name = document.getElementById('p1Name').value || 'Player 1';
+  player2Name = document.getElementById('p2Name').value || 'Player 2';
+  closeModal('setupModal');
+  document.getElementById('mainMenu').style.display = 'none';
+  document.getElementById('gameContainer').style.display = 'flex';
+  initBoard();
+  startTurn();
+}
+
+function initBoard() {
+  board = Array(8).fill(null).map(() => Array(8).fill(null));
+  const backRank = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
+  for (let i = 0; i < 8; i++) {
+    board[0][i] = { type: backRank[i], color: 'black', hasMoved: false };
+    board[1][i] = { type: 'pawn', color: 'black', hasMoved: false };
+    board[6][i] = { type: 'pawn', color: 'white', hasMoved: false };
+    board[7][i] = { type: backRank[i], color: 'white', hasMoved: false };
+  }
+  gameOver = false;
+  chaosLog = [];
+  updateLog();
+  renderBoard(); 
+}
+
+function toggleLog() {
+  const panel = document.getElementById('leftPanel');
+  const btn = document.getElementById('logToggleBtn');
+  panel.classList.toggle('hidden');
+  if (panel.classList.contains('hidden')) {
+    btn.textContent = 'Show Log';
+    document.getElementById('logBox').style.display = 'none';
+  } else {
+    btn.textContent = 'Hide Log';
+    document.getElementById('logBox').style.display = 'block';
+  }
+}
+
+// --- Chaos Ability Rolls ---
+function rollAbility() {
+  let r = Math.random();
+  let cumulative = 0;
+  for (let ab of abilities) {
+    cumulative += ab.chance;
+    if (r <= cumulative) return ab;
+  }
+  return abilities[abilities.length - 1];
+}
+
+// --- Movement Logic ---
+function getValidMoves(r, c, ability) {
+  const piece = board[r][c];
+  if (!piece) return [];
+  
+  const effectiveType = piece.type === 'king' ? 'king' : 
+                        ability.name === 'None' ? piece.type : 
+                        ability.name === 'Pawn' ? 'pawn' : 
+                        ability.name.toLowerCase();
+
+  let moves = [];
+  
+  switch (effectiveType) {
+    case 'pawn': moves = getPawnMoves(r, c, piece); break;
+    case 'rook': moves = getSlidingMoves(r, c, piece, [[1,0],[-1,0],[0,1],[0,-1]]); break;
+    case 'bishop': moves = getSlidingMoves(r, c, piece, [[1,1],[1,-1],[-1,1],[-1,-1]]); break;
+    case 'queen': moves = getSlidingMoves(r, c, piece, [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]); break;
+    case 'knight': moves = getKnightMoves(r, c, piece); break;
+    case 'king': moves = getKingMoves(r, c, piece); break;
+  }
+  return moves;
+}
+
+function getPawnMoves(r, c, piece) {
+  let moves = [];
+  const dir = piece.color === 'white' ? -1 : 1;
+  const startRow = piece.color === 'white' ? 6 : 1;
+  
+  if (inBounds(r + dir, c) && !board[r + dir][c]) {
+    moves.push({ r: r + dir, c: c });
+    if (r === startRow && inBounds(r + 2 * dir, c) && !board[r + 2 * dir][c]) {
+      moves.push({ r: r + 2 * dir, c: c });
+    }
+  }
+  for (let dc of [-1, 1]) {
+    if (inBounds(r + dir, c + dc) && board[r + dir][c + dc] && board[r + dir][c + dc].color !== piece.color) {
+      moves.push({ r: r + dir, c: c + dc });
+    }
+  }
+  return moves;
+}
+
+function getSlidingMoves(r, c, piece, dirs) {
+  let moves = [];
+  for (let [dr, dc] of dirs) {
+    let nr = r + dr, nc = c + dc;
+    while (inBounds(nr, nc)) {
+      if (!board[nr][nc]) {
+        moves.push({ r: nr, c: nc });
+      } else {
+        if (board[nr][nc].color !== piece.color) moves.push({ r: nr, c: nc });
+        break;
+      }
+      nr += dr; nc += dc;
+    }
+  }
+  return moves;
+}
+
+function getKnightMoves(r, c, piece) {
+  let moves = [];
+  const offsets = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+  for (let [dr, dc] of offsets) {
+    let nr = r + dr, nc = c + dc;
+    if (inBounds(nr, nc) && (!board[nr][nc] || board[nr][nc].color !== piece.color)) {
+      moves.push({ r: nr, c: nc });
+    }
+  }
+  return moves;
+}
+
+function getKingMoves(r, c, piece) {
+  let moves = [];
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      let nr = r + dr, nc = c + dc;
+      if (inBounds(nr, nc) && (!board[nr][nc] || board[nr][nc].color !== piece.color)) {
+        moves.push({ r: nr, c: nc });
+      }
+    }
+  }
+  return moves;
+}
+
+function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+// --- Board Interaction ---
+function handleTileClick(r, c) {
+  if (gameOver || isInterrupted) return;
+  if (gameMode === 'computer' && currentPlayer !== humanColor) return;
+
+  const piece = board[r][c];
+
+  if (isLocked) {
+    // Attempt to move
+    if (validMoves.some(m => m.r === r && m.c === c)) {
+      makeMove(selectedPiece.r, selectedPiece.c, r, c);
+    }
+    return; // Blocks deselecting if locked, enforcing the forfeit rule
+  }
+
+  if (piece && piece.color === currentPlayer) {
+    if (clickTimeout) {
+      // Double click detected
+      clearTimeout(clickTimeout);
+      clickTimeout = null;
+      lockPiece(r, c);
+    } else {
+      const clickR = r;
+      const clickC = c;
+      clickTimeout = setTimeout(() => {
+        // Single click action: Preview roll
+        // Kings don't roll, they just get "None" for preview
+        currentRoll = piece.type === 'king' ? { name: 'None', color: '#6c757d' } : rollAbility();
+        selectedPiece = { r: clickR, c: clickC };
+        renderBoard();
+        updateBanner();
+        clickTimeout = null;
+      }, 250);
+    }
+  }
+}
+
+function lockPiece(r, c) {
+  selectedPiece = { r, c };
+  const piece = board[r][c];
+  
+  if (piece.type === 'king') {
+    currentRoll = { name: 'None', color: '#6c757d' };
+  } else {
+    // Re-roll if it's a fresh lock without a preview, otherwise use the previewed roll
+    if (!currentRoll || selectedPiece.r !== r || selectedPiece.c !== c) {
+       currentRoll = rollAbility();
+    }
+  }
+  
+  validMoves = getValidMoves(r, c, currentRoll);
+  isLocked = true;
+  renderBoard();
+  updateBanner();
+  logRoll(currentPlayer, board[r][c], r, c, currentRoll);
+  document.getElementById('cancelBtn').style.display = 'block';
+}
+
+function makeMove(fromR, fromC, toR, toC) {
+  const piece = board[fromR][fromC];
+  const captured = board[toR][toC];
+  
+  if (captured) {
+    if (captured.type === 'king') {
+      board[toR][toC] = piece;
+      board[fromR][fromC] = null;
+      piece.hasMoved = true;
+      renderBoard();
+      endGame(piece.color);
+      return;
+    }
+    animateCapture(toR, toC);
+  }
+  
+  if (piece.type === 'pawn' && (toR === 0 || toR === 7)) {
+    piece.type = 'queen';
+  }
+  
+  board[toR][toC] = piece;
+  board[fromR][fromC] = null;
+  piece.hasMoved = true;
+  
+  isLocked = false;
+  selectedPiece = null;
+  validMoves = [];
+  currentRoll = null;
+  document.getElementById('cancelBtn').style.display = 'none';
+  document.getElementById('rollBanner').textContent = '';
+  
+  renderBoard();
+  switchTurn();
+}
+
+function animateCapture(r, c) {
+  const tile = document.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+  if (tile) {
+    const pieceEl = tile.querySelector('.piece');
+    if (pieceEl) pieceEl.classList.add('shattering');
+  }
+}
+
+function cancelMove() {
+  if (!isLocked) return;
+  isLocked = false;
+  selectedPiece = null;
+  validMoves = [];
+  currentRoll = null;
+  document.getElementById('cancelBtn').style.display = 'none';
+  document.getElementById('rollBanner').textContent = '';
+  renderBoard();
+  switchTurn();
+}
+
+// --- Turn Management ---
+function startTurn() {
+  if (gameOver) return;
+  updateTurnText();
+  
+  if (gameMode === 'computer' && currentPlayer !== humanColor) {
+    setTimeout(() => computerMove(), 500);
+  }
+}
+
+function switchTurn() {
+  if (gameOver) return;
+  currentPlayer = currentPlayer === 'white' ? 'black' : 'white';
+  
+  if (isStalemate()) {
+    endGame('draw');
+    return;
+  }
+  
+  startTurn();
+}
+
+function isStalemate() {
+  for (let r=0; r<8; r++) {
+    for (let c=0; c<8; c++) {
+      if (board[r][c] && board[r][c].color === currentPlayer) {
+        let moves = getValidMoves(r, c, { name: 'None' });
+        if (moves.length > 0) return false;
+      }
+    }
+  }
+  return true;
+}
+
+function updateTurnText() {
+  let text = currentPlayer === 'white' ? player1Name : player2Name;
+  text += "'s Turn";
+  document.getElementById('turnText').textContent = text;
+}
+
+// --- AI Logic ---
+function computerMove() {
+  if (gameOver) return;
+  
+  let allMoves = [];
+  
+  for (let r=0; r<8; r++) {
+    for (let c=0; c<8; c++) {
+      if (board[r][c] && board[r][c].color === currentPlayer) {
+        let moves = getValidMoves(r, c, { name: 'None' });
+        moves.forEach(m => allMoves.push({from: {r, c}, to: m}));
+      }
+    }
+  }
+  
+  if (allMoves.length === 0) return;
+  
+  let bestMove = null;
+  
+  if (aiDifficulty === 'easy') {
+    bestMove = allMoves[Math.floor(Math.random() * allMoves.length)];
+  } else if (aiDifficulty === 'medium') {
+    let bestScore = -1;
+    for (let move of allMoves) {
+      let score = 0;
+      let target = board[move.to.r][move.to.c];
+      if (target) score = pieces[target.type].value;
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = move;
+      }
+    }
+    if (bestScore === 0) bestMove = allMoves[Math.floor(Math.random() * allMoves.length)];
+  } else {
+    let bestScore = -Infinity;
+    for (let move of allMoves) {
+      let score = minimax(board, move, 2, true);
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = move;
+      }
+    }
+  }
+  
+  currentRoll = rollAbility();
+  let rolledMoves = getValidMoves(bestMove.from.r, bestMove.from.c, currentRoll);
+  
+  if (rolledMoves.length === 0) {
+    showOpponentRollPopup(true);
+    return;
+  }
+  
+  let targetMove = bestMove.to;
+  if (!rolledMoves.some(m => m.r === targetMove.r && m.c === targetMove.c)) {
+    targetMove = rolledMoves[0];
+  }
+  
+  selectedPiece = bestMove.from;
+  logRoll(currentPlayer, board[bestMove.from.r][bestMove.from.c], bestMove.from.r, bestMove.from.c, currentRoll);
+  
+  showOpponentRollPopup(false);
+  isInterrupted = true;
+  
+  setTimeout(() => {
+    isInterrupted = false;
+    if (gameOver) return;
+    makeMove(bestMove.from.r, bestMove.from.c, targetMove.r, targetMove.c);
+  }, 2000);
+}
+
+function minimax(b, move, depth, isMaximizing) {
+  let target = b[move.to.r][move.to.c];
+  let score = target ? pieces[target.type].value : 0;
+  if (target && target.type === 'king') return 10000;
+  
+  if (depth === 0) return score;
+  
+  let tempBoard = b.map(row => row.map(cell => cell ? {...cell} : null));
+  tempBoard[move.to.r][move.to.c] = tempBoard[move.from.r][move.from.c];
+  tempBoard[move.from.r][move.from.c] = null;
+  
+  return score;
+}
+
+// --- Popup Logic ---
+function showOpponentRollPopup(isForfeit) {
+  const popup = document.getElementById('rollPopup');
+  const playerName = currentPlayer === 'white' ? player1Name : player2Name;
+  
+  document.getElementById('popupPlayer').textContent = playerName;
+  document.getElementById('popupAbility').textContent = isForfeit ? 
+    `${currentRoll.name} (No Moves! Turn Forfeit)` : 
+    `${currentRoll.name} Ability`;
+  
+  popup.style.setProperty('--popup-color', currentRoll.color);
+  popup.classList.add('show');
+  
+  setTimeout(() => {
+    popup.classList.remove('show');
+    if (isForfeit) {
+      switchTurn();
+    }
+  }, 2000);
+}
+
+// --- Rendering ---
+function renderBoard() {
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+  
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const tile = document.createElement('div');
+      tile.className = `tile ${(r + c) % 2 === 0 ? 'white' : 'black'}`;
+      tile.dataset.r = r;
+      tile.dataset.c = c;
+      tile.onclick = () => handleTileClick(r, c);
+      
+      if (board[r][c]) {
+        let tooltip = document.createElement('div');
+        tooltip.className = 'tooltip';
+        tooltip.textContent = `${board[r][c].color} ${board[r][c].type}`;
+        tile.appendChild(tooltip);
+      }
+      
+      if (isLocked && selectedPiece && selectedPiece.r === r && selectedPiece.c === c) {
+        tile.style.background = 'rgba(255, 255, 0, 0.3)';
+      }
+      if (isLocked && validMoves.some(m => m.r === r && m.c === c)) {
+        if (board[r][c]) tile.classList.add('valid-capture');
+        else tile.classList.add('valid-move');
+      }
+      
+      if (board[r][c]) {
+        const pieceEl = document.createElement('div');
+        pieceEl.className = `piece ${board[r][c].color}`;
+        pieceEl.textContent = pieces[board[r][c].type][board[r][c].color];
+        
+        if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c && currentRoll) {
+          if (board[r][c].type !== 'king') {
+            pieceEl.classList.add('aura');
+            pieceEl.style.setProperty('--aura-color', currentRoll.color);
+          }
+        }
+        
+        tile.appendChild(pieceEl);
+      }
+      
+      boardEl.appendChild(tile);
+    }
+  }
+}
+
+function updateBanner() {
+  const banner = document.getElementById('rollBanner');
+  if (currentRoll && selectedPiece) {
+    const p = board[selectedPiece.r][selectedPiece.c];
+    if (p && p.type !== 'king') {
+      banner.style.setProperty('--aura-color', currentRoll.color);
+      if (isLocked) {
+        banner.textContent = `Locked! ${p.type.charAt(0).toUpperCase() + p.type.slice(1)} borrowed ${currentRoll.name} ability!`;
+      } else {
+        banner.textContent = `Preview: ${p.type.charAt(0).toUpperCase() + p.type.slice(1)} rolled ${currentRoll.name} ability. Double-click to lock.`;
+      }
+    } else {
+      banner.textContent = 'King selected. Double-click to lock standard King moves.';
+    }
+  } else {
+    banner.textContent = '';
+  }
+}
+
+function logRoll(color, piece, r, c, roll) {
+  const pos = String.fromCharCode(97 + c) + (8 - r);
+  let entry = `${color.charAt(0).toUpperCase() + color.slice(1)} ${piece.type} on ${pos} rolled: ${roll.name} ability`;
+  chaosLog.unshift(entry);
+  if (chaosLog.length > 8) chaosLog.pop();
+  updateLog();
+}
+
+function updateLog() {
+  const logEl = document.getElementById('chaosLog');
+  logEl.innerHTML = chaosLog.map(e => `<div class="log-entry">${e}</div>`).join('') || '<div class="log-entry">No rolls yet...</div>';
+}
+
+// --- Game Over ---
+function endGame(winner) {
+  gameOver = true;
+  document.getElementById('gameOver').style.display = 'flex';
+  if (winner === 'draw') {
+    document.getElementById('winnerText').textContent = 'Stalemate! Chaos has exhausted all moves.';
+  } else {
+    let winName = winner === 'white' ? player1Name : player2Name;
+    document.getElementById('winnerText').textContent = `${winName} (${winner}) wins by King Capture!`;
+  }
+}
+
+function playAgain() {
+  document.getElementById('gameOver').style.display = 'none';
+  initBoard();
+  currentPlayer = 'white';
+  startTurn();
+}
+
+function returnToMenu() {
+  document.getElementById('gameOver').style.display = 'none';
+  document.getElementById('gameContainer').style.display = 'none';
+  document.getElementById('mainMenu').style.display = 'flex';
+  gameOver = false;
+}
+
+init();
+</script>
+</body>
+</html>
